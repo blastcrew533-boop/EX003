@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="theme-color" content="#1a1a2e"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+  <title>EX Performance Tracker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #1a1a2e;
+      color: #e0e0e0;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+
+    /* ── Header ── */
+    .app-header {
+      background: linear-gradient(135deg, #16213e 0%, #0f3460 100%);
+      padding: 14px 16px 10px;
+      text-align: center;
+      border-bottom: 2px solid #e94560;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .app-header h1 { font-size: 1.3rem; font-weight: 700; color: #fff; letter-spacing: 1px; }
+    .app-header p  { font-size: 0.72rem; color: #a0b0c8; margin-top: 3px; }
+
+    /* editable header spans */
+    .editable-label {
+      cursor: pointer;
+      border-bottom: 1px dashed rgba(255,255,255,0.3);
+      transition: border-color 0.2s;
+    }
+    .editable-label:hover { border-bottom-color: #e94560; }
+    .edit-hint {
+      display: block;
+      font-size: 0.62rem;
+      color: #4a6080;
+      margin-top: 2px;
+    }
+
+    /* ── Tabs ── */
+    .tab-bar {
+      display: flex;
+      overflow-x: auto;
+      background: #16213e;
+      border-bottom: 1px solid #2a3a5e;
+      scrollbar-width: none;
+    }
+    .tab-bar::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      flex: 0 0 auto;
+      padding: 10px 18px;
+      background: transparent;
+      border: none;
+      color: #7890b0;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .tab-btn.active { color: #e94560; border-bottom-color: #e94560; }
+
+    /* ── Panels ── */
+    .panel { display: none; padding: 16px; }
+    .panel.active { display: block; }
+    .section-title {
+      font-size: 0.95rem; font-weight: 700; color: #e94560;
+      margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid #2a3a5e;
+    }
+
+    /* ── Fields ── */
+    .field-group { margin-bottom: 14px; }
+    .field-label {
+      display: block; font-size: 0.75rem; color: #a0b0c8;
+      margin-bottom: 5px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .field-input, .field-select {
+      width: 100%; background: #16213e; border: 1px solid #2a3a5e;
+      border-radius: 6px; color: #e0e0e0; font-size: 0.9rem;
+      padding: 9px 12px; outline: none; transition: border-color 0.2s;
+      -webkit-appearance: none; appearance: none;
+    }
+    .field-input:focus, .field-select:focus { border-color: #e94560; }
+    .field-select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23a0b0c8'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px;
+    }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .calc-badge {
+      display: inline-block; background: #0f3460; border: 1px solid #e94560;
+      border-radius: 20px; padding: 4px 12px; font-size: 0.78rem;
+      color: #e94560; font-weight: 700; margin-top: 4px;
+    }
+
+    /* ── Lost time box ── */
+    .lost-box {
+      background: #0f2744; border: 1px solid #2a3a5e;
+      border-radius: 8px; padding: 10px 12px; margin-bottom: 12px;
+    }
+    .lost-box-title {
+      font-size: 0.72rem; color: #e94560; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;
+    }
+    .lost-total-badge {
+      display: block; text-align: center; font-size: 0.78rem;
+      color: #ff9800; font-weight: 700; margin-top: 8px;
+    }
+
+    /* ── Hour list ── */
+    .hour-list { margin-bottom: 14px; }
+    .hour-entry {
+      background: #16213e; border: 1px solid #2a3a5e;
+      border-radius: 8px; padding: 10px 12px; margin-bottom: 8px;
+    }
+    .hour-entry-header {
+      display: flex; justify-content: space-between;
+      align-items: center; margin-bottom: 6px;
+    }
+    .hour-entry-time { font-size: 0.9rem; font-weight: 700; color: #fff; }
+    .hour-entry-rate { font-size: 0.78rem; color: #00c853; font-weight: 700; }
+    .del-btn {
+      background: transparent; border: none; color: #e94560;
+      font-size: 1rem; cursor: pointer; padding: 2px 6px;
+    }
+    .hour-entry-chips { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.73rem; }
+    .chip { background: #0f3460; border-radius: 12px; padding: 3px 9px; color: #a0b0c8; }
+    .chip.red   { background: #3a1020; color: #e94560; }
+    .chip.amber { background: #2a2000; color: #ff9800; }
+    .chip.green { background: #002a10; color: #00c853; }
+
+    /* ── Summary ── */
+    .summary-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;
+    }
+    .summary-card {
+      background: #16213e; border: 1px solid #2a3a5e;
+      border-radius: 8px; padding: 12px; text-align: center;
+    }
+    .summary-card .val { font-size: 1.3rem; font-weight: 800; color: #e94560; }
+    .summary-card .lbl { font-size: 0.7rem; color: #7890b0; margin-top: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* ── Buttons ── */
+    .btn-preview {
+      width: 100%; background: linear-gradient(135deg, #e94560, #c73652);
+      border: none; border-radius: 8px; color: #fff; font-size: 1rem;
+      font-weight: 700; padding: 14px; cursor: pointer; margin-bottom: 10px; letter-spacing: 0.5px;
+    }
+    .btn-save {
+      width: 100%; background: #0f3460; border: 2px solid #e94560;
+      border-radius: 8px; color: #e94560; font-size: 1rem;
+      font-weight: 700; padding: 13px; cursor: pointer; letter-spacing: 0.5px;
+    }
+    .btn-clear {
+      width: 100%; background: transparent; border: 1px solid #2a3a5e;
+      border-radius: 7px; color: #7890b0; font-size: 0.78rem;
+      padding: 9px; cursor: pointer; margin-top: 8px;
+    }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: #e94560; color: #fff; padding: 10px 24px;
+      border-radius: 24px; font-size: 0.85rem; font-weight: 700;
+      z-index: 9999; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+    }
+    .toast.show { opacity: 1; }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.88); z-index: 500; overflow-y: auto; padding: 16px;
+    }
+    .modal-overlay.open { display: block; }
+    .modal-box {
+      background: #16213e; border-radius: 12px; max-width: 760px;
+      margin: 0 auto; overflow: hidden; border: 2px solid #e94560;
+    }
+    .modal-actions {
+      display: flex; gap: 10px; padding: 12px 16px; border-top: 1px solid #2a3a5e;
+    }
+    .modal-actions button {
+      flex: 1; padding: 12px; border-radius: 7px; font-weight: 700; font-size: 0.9rem; cursor: pointer;
+    }
+    .modal-close { background: #2a3a5e; border: none; color: #e0e0e0; }
+    .modal-dl    { background: #e94560; border: none; color: #fff; }
+    #report-canvas { display: block; width: 100%; }
+    .tip { font-size: 0.72rem; color: #7890b0; text-align: center; margin-top: 6px; }
+
+    /* ── Toggle ── */
+    .toggle-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .toggle-lbl { font-size: 0.78rem; color: #a0b0c8; }
+    .toggle-switch { position: relative; width: 42px; height: 24px; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: #2a3a5e;
+      border-radius: 24px; cursor: pointer; transition: background 0.2s;
+    }
+    .slider::before {
+      content: ''; position: absolute; width: 18px; height: 18px;
+      left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform 0.2s;
+    }
+    input:checked + .slider { background: #e94560; }
+    input:checked + .slider::before { transform: translateX(18px); }
+  </style>
+</head>
+<body>
+
+<!-- ══ HEADER — tap title/subtitle to edit ══ -->
+<div class="app-header">
+  <h1>
+    <span class="editable-label" id="hdr-title" onclick="editLabel('hdr-title')">⛏ EX-003 Performance Tracker</span>
+  </h1>
+  <p>
+    <span class="editable-label" id="hdr-sub" onclick="editLabel('hdr-sub')">Fill → Preview → Save image → Share to WhatsApp</span>
+  </p>
+  <span class="edit-hint">✎ Tap title or subtitle to rename</span>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('setup',this)">Shift Setup</button>
+  <button class="tab-btn"        onclick="switchTab('hourly',this)">Hourly Entry</button>
+  <button class="tab-btn"        onclick="switchTab('summary',this)">Summary</button>
+</div>
+
+<!-- ══════════════ SETUP ══════════════ -->
+<div id="tab-setup" class="panel active">
+  <div class="section-title">Shift Setup</div>
+
+  <div class="row-2">
+    <div class="field-group">
+      <label class="field-label">Date</label>
+      <input type="date" id="s-date" class="field-input"/>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Shift</label>
+      <select id="s-shift" class="field-select">
+        <option>Day</option>
+        <option>Night</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="field-group">
+    <label class="field-label">Excavator Unit</label>
+    <input type="text" id="s-unit" class="field-input" value="EX-003" readonly
+      style="color:#e94560;font-weight:700;"/>
+  </div>
+
+  <div class="field-group">
+    <label class="field-label">Operator Name</label>
+    <input type="text" id="s-operator" class="field-input" placeholder="e.g. Mohammed Ali"/>
+  </div>
+
+  <div class="row-2">
+    <div class="field-group">
+      <label class="field-label">Shift Start</label>
+      <input type="time" id="s-start" class="field-input" value="06:00"/>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Shift End</label>
+      <input type="time" id="s-end" class="field-input" value="18:00"/>
+    </div>
+  </div>
+
+  <div class="field-group">
+    <label class="field-label">BCM → Tonnes Factor</label>
+    <input type="number" id="s-factor" class="field-input" placeholder="e.g. 2.7" step="0.01" value="2.7"/>
+    <span class="calc-badge" id="factor-preview">1 BCM = 2.70 t</span>
+  </div>
+
+  <div class="toggle-row">
+    <span class="toggle-lbl">Enter data as:</span>
+    <label class="toggle-switch">
+      <input type="checkbox" id="s-mode"/>
+      <span class="slider"></span>
+    </label>
+    <span class="toggle-lbl" id="mode-lbl">Tonnes (t)</span>
+  </div>
+
+  <div class="field-group">
+    <label class="field-label">Location / Bench</label>
+    <input type="text" id="s-location" class="field-input" placeholder="e.g. STG6 North Bench 1150"/>
+  </div>
+
+  <div class="field-group">
+    <label class="field-label">Comments</label>
+    <input type="text" id="s-comments" class="field-input" placeholder="Optional…"/>
+  </div>
+</div>
+
+<!-- ══════════════ HOURLY ══════════════ -->
+<div id="tab-hourly" class="panel">
+  <div class="section-title">Hourly Entry</div>
+
+  <div id="hour-list" class="hour-list"></div>
+
+  <div style="background:#0f3460;border-radius:8px;padding:14px;margin-bottom:14px;">
+    <div style="font-size:0.8rem;color:#a0b0c8;font-weight:700;margin-bottom:10px;">+ ADD HOUR</div>
+
+    <div class="row-2">
+      <div class="field-group" style="margin-bottom:10px;">
+        <label class="field-label">Hour</label>
+        <select id="h-time" class="field-select">
+          <option>06:00</option><option>07:00</option><option>08:00</option>
+          <option>09:00</option><option>10:00</option><option>11:00</option>
+          <option>12:00</option><option>13:00</option><option>14:00</option>
+          <option>15:00</option><option>16:00</option><option>17:00</option>
+          <option>18:00</option><option>19:00</option><option>20:00</option>
+          <option>21:00</option><option>22:00</option><option>23:00</option>
+          <option>00:00</option><option>01:00</option><option>02:00</option>
+          <option>03:00</option><option>04:00</option><option>05:00</option>
+        </select>
+      </div>
+      <div class="field-group" style="margin-bottom:10px;">
+        <label class="field-label" id="qty-lbl">Tonnes (t)</label>
+        <input type="number" id="h-qty" class="field-input" placeholder="0" step="0.1" min="0"/>
+      </div>
+    </div>
+
+    <!-- Lost time: Idle + Downtime only -->
+    <div class="lost-box">
+      <div class="lost-box-title">⏱ Lost Time This Hour (mins)</div>
+      <div class="row-2">
+        <div class="field-group" style="margin-bottom:6px;">
+          <label class="field-label" style="color:#ff9800;">Idle</label>
+          <input type="number" id="h-idle" class="field-input" placeholder="0" min="0" max="60" value="0"
+            oninput="updateLostTotal()"/>
+        </div>
+        <div class="field-group" style="margin-bottom:6px;">
+          <label class="field-label" style="color:#a0b0c8;">Downtime</label>
+          <input type="number" id="h-dtime" class="field-input" placeholder="0" min="0" max="60" value="0"
+            oninput="updateLostTotal()"/>
+        </div>
+      </div>
+      <span class="lost-total-badge" id="lost-total-display">Total Lost: 0 min — Productive: 60 min</span>
+    </div>
+
+    <div class="field-group" style="margin-bottom:12px;">
+      <label class="field-label">Status</label>
+      <select id="h-status" class="field-select">
+        <option>Digging</option>
+        <option>Idle</option>
+        <option>Downtime</option>
+        <option>Standby</option>
+        <option>Blasting</option>
+      </select>
+    </div>
+
+    <button class="btn-preview" style="margin-bottom:0;" onclick="addHour()">+ Add This Hour</button>
+  </div>
+
+  <button class="btn-clear" onclick="clearHours()">🗑 Clear All Hours</button>
+</div>
+
+<!-- ══════════════ SUMMARY ══════════════ -->
+<div id="tab-summary" class="panel">
+  <div class="section-title">Shift Summary</div>
+  <div class="summary-grid">
+    <div class="summary-card"><div class="val" id="sum-hours">0</div><div class="lbl">Hours Logged</div></div>
+    <div class="summary-card"><div class="val" id="sum-tonnes">0 t</div><div class="lbl">Total Tonnes</div></div>
+    <div class="summary-card"><div class="val" id="sum-bcm">0</div><div class="lbl">Total BCM</div></div>
+    <div class="summary-card"><div class="val" id="sum-rate">0 t/hr</div><div class="lbl">Avg Dig Rate</div></div>
+    <div class="summary-card"><div class="val" id="sum-prod">0%</div><div class="lbl">Productivity</div></div>
+    <div class="summary-card"><div class="val" id="sum-best">—</div><div class="lbl">Best Hour</div></div>
+    <div class="summary-card"><div class="val" id="sum-idle">0 min</div><div class="lbl">Total Idle</div></div>
+    <div class="summary-card"><div class="val" id="sum-dt">0 min</div><div class="lbl">Total Downtime</div></div>
+  </div>
+  <button class="btn-preview" onclick="openPreview()">⚡ Preview Report</button>
+  <button class="btn-save"    onclick="saveReport()">📷 Save & Share</button>
+  <p class="tip">Long-press image → Share to WhatsApp</p>
+</div>
+
+<!-- ══════════════ MODAL ══════════════ -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-box">
+    <canvas id="report-canvas"></canvas>
+    <div class="modal-actions">
+      <button class="modal-close" onclick="closeModal()">✕ Close</button>
+      <button class="modal-dl"    onclick="downloadReport()">📥 Download</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Done ✓</div>
+
+<!-- ══════════════ SCRIPT ══════════════ -->
+<script>
+let hours = [];
+
+// ── Tab switch ──────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'summary') updateSummary();
+}
+
+// ── Editable header labels (like GTC Blasting) ──────────────
+function editLabel(id) {
+  const el  = document.getElementById(id);
+  const cur = el.textContent;
+  const val = prompt('Edit label:', cur);
+  if (val !== null && val.trim() !== '') {
+    el.textContent = val.trim();
+  }
+}
+
+// ── Factor badge ────────────────────────────────────────────
+document.getElementById('s-factor').addEventListener('input', () => {
+  const f = parseFloat(document.getElementById('s-factor').value) || 0;
+  document.getElementById('factor-preview').textContent = `1 BCM = ${f.toFixed(2)} t`;
+});
+
+// ── Mode toggle ─────────────────────────────────────────────
+document.getElementById('s-mode').addEventListener('change', () => {
+  const isBCM = document.getElementById('s-mode').checked;
+  document.getElementById('mode-lbl').textContent = isBCM ? 'BCM (m³)' : 'Tonnes (t)';
+  document.getElementById('qty-lbl').textContent  = isBCM ? 'BCM (m³)' : 'Tonnes (t)';
+});
+
+// ── Lost total badge ─────────────────────────────────────────
+function updateLostTotal() {
+  const idle  = parseInt(document.getElementById('h-idle').value)  || 0;
+  const dtime = parseInt(document.getElementById('h-dtime').value) || 0;
+  const total = Math.min(idle + dtime, 60);
+  const prod  = 60 - total;
+  document.getElementById('lost-total-display').textContent =
+    `Total Lost: ${total} min — Productive: ${prod} min`;
+}
+
+// ── Add hour ────────────────────────────────────────────────
+function addHour() {
+  const time   = document.getElementById('h-time').value;
+  const qty    = parseFloat(document.getElementById('h-qty').value) || 0;
+  const status = document.getElementById('h-status').value;
+  const idle   = parseInt(document.getElementById('h-idle').value)  || 0;
+  const dtime  = parseInt(document.getElementById('h-dtime').value) || 0;
+  const totalLost = Math.min(idle + dtime, 60);
+  const prodMins  = 60 - totalLost;
+
+  const factor = parseFloat(document.getElementById('s-factor').value) || 2.7;
+  const isBCM  = document.getElementById('s-mode').checked;
+  const tonnes = isBCM ? qty * factor : qty;
+  const bcm    = isBCM ? qty : qty / factor;
+  const rate   = prodMins > 0 ? (tonnes / (prodMins / 60)) : 0;
+
+  hours.push({ time, status, idle, dtime, totalLost, tonnes, bcm, rate, prodMins });
+  hours.sort((a,b) => a.time.localeCompare(b.time));
+  renderHourList();
+
+  document.getElementById('h-qty').value   = '';
+  document.getElementById('h-idle').value  = '0';
+  document.getElementById('h-dtime').value = '0';
+  updateLostTotal();
+  showToast('Hour added ✓');
+}
+
+// ── Render list ──────────────────────────────────────────────
+function renderHourList() {
+  const list = document.getElementById('hour-list');
+  if (!hours.length) {
+    list.innerHTML = '<div style="text-align:center;color:#7890b0;font-size:0.8rem;padding:20px 0;">No hours logged yet</div>';
+    return;
+  }
+  list.innerHTML = hours.map((h,i) => `
+    <div class="hour-entry">
+      <div class="hour-entry-header">
+        <span class="hour-entry-time">${h.time} — ${h.status}</span>
+        <span class="hour-entry-rate">${h.rate.toFixed(0)} t/hr</span>
+        <button class="del-btn" onclick="deleteHour(${i})">✕</button>
+      </div>
+      <div class="hour-entry-chips">
+        <span class="chip green">🪨 ${h.tonnes.toFixed(1)} t</span>
+        <span class="chip">📦 ${h.bcm.toFixed(1)} BCM</span>
+        <span class="chip green">⏱ ${h.prodMins} prod.min</span>
+        ${h.idle  > 0 ? `<span class="chip amber">Idle ${h.idle}m</span>`     : ''}
+        ${h.dtime > 0 ? `<span class="chip red">D/time ${h.dtime}m</span>`    : ''}
+        ${h.totalLost > 0 ? `<span class="chip red">Lost ${h.totalLost}m</span>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function deleteHour(i) { hours.splice(i,1); renderHourList(); showToast('Removed'); }
+function clearHours()  {
+  if (!confirm('Clear all hourly entries?')) return;
+  hours = []; renderHourList();
+}
+
+// ── Calc summary ─────────────────────────────────────────────
+function calcSummary() {
+  const totalT    = hours.reduce((s,h) => s + h.tonnes, 0);
+  const totalBCM  = hours.reduce((s,h) => s + h.bcm, 0);
+  const totalProd = hours.reduce((s,h) => s + h.prodMins, 0);
+  const totalIdle = hours.reduce((s,h) => s + h.idle, 0);
+  const totalDT   = hours.reduce((s,h) => s + h.dtime, 0);
+  const totalMins = hours.length * 60;
+  const prodPct   = totalMins > 0 ? totalProd / totalMins * 100 : 0;
+  const avgRate   = totalProd > 0 ? totalT / (totalProd / 60) : 0;
+  const best      = hours.reduce((b,h) => h.rate > (b?.rate||0) ? h : b, null);
+  return { totalT, totalBCM, totalProd, totalIdle, totalDT, prodPct, avgRate, best, count: hours.length };
+}
+
+function updateSummary() {
+  const s = calcSummary();
+  document.getElementById('sum-hours').textContent  = s.count;
+  document.getElementById('sum-tonnes').textContent = s.totalT.toFixed(1)+' t';
+  document.getElementById('sum-bcm').textContent    = s.totalBCM.toFixed(1);
+  document.getElementById('sum-rate').textContent   = s.avgRate.toFixed(0)+' t/hr';
+  document.getElementById('sum-prod').textContent   = s.prodPct.toFixed(0)+'%';
+  document.getElementById('sum-best').textContent   = s.best ? s.best.time : '—';
+  document.getElementById('sum-idle').textContent   = s.totalIdle+' min';
+  document.getElementById('sum-dt').textContent     = s.totalDT+' min';
+}
+
+// ── Toast ─────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// ── Draw report ───────────────────────────────────────────────
+function drawReport() {
+  const W   = 760;
+  const s   = calcSummary();
+  const date     = document.getElementById('s-date').value     || '—';
+  const shift    = document.getElementById('s-shift').value;
+  const unit     = document.getElementById('s-unit').value;
+  const operator = document.getElementById('s-operator').value || '—';
+  const location = document.getElementById('s-location').value || '—';
+  const comments = document.getElementById('s-comments').value || '';
+  const factor   = parseFloat(document.getElementById('s-factor').value) || 2.7;
+  // editable header labels
+  const rptTitle = document.getElementById('hdr-title').textContent.replace(/^[⛏\s]+/, '').trim();
+  const rptSub   = document.getElementById('hdr-sub').textContent.trim();
+
+  const ROW_H  = 30;
+  const HDR_H  = 278;
+  const TBL_H  = 34 + hours.length * ROW_H;
+  const FOOT_H = 50;
+  const H      = HDR_H + TBL_H + FOOT_H;
+
+  const cv = document.getElementById('report-canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+
+  // BG
+  ctx.fillStyle = '#0d1b2a';
+  ctx.fillRect(0,0,W,H);
+
+  // ─ Header bar ─
+  const hg = ctx.createLinearGradient(0,0,W,76);
+  hg.addColorStop(0,'#16213e'); hg.addColorStop(1,'#0f3460');
+  ctx.fillStyle = hg; ctx.fillRect(0,0,W,74);
+  ctx.fillStyle = '#e94560'; ctx.fillRect(0,72,W,3);
+
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 19px Segoe UI, Arial';
+  ctx.fillText('⛏  ' + rptTitle.toUpperCase(), 18, 30);
+  ctx.font = '11px Segoe UI, Arial';
+  ctx.fillStyle = '#a0b0c8';
+  ctx.fillText(rptSub, 20, 54);
+
+  // ─ Info ─
+  ctx.fillStyle = '#16213e'; ctx.fillRect(0,76,W,70);
+  ctx.strokeStyle = '#2a3a5e'; ctx.lineWidth=1; ctx.strokeRect(0,76,W,70);
+  const info = [
+    ['Unit',unit],['Shift',shift],['Date',formatDate(date)],
+    ['Operator',operator],['Location',location],['BCM Factor',`1 BCM = ${factor.toFixed(2)} t`],
+  ];
+  ctx.font = '11px Segoe UI, Arial';
+  info.forEach(([k,v],i) => {
+    const col=i%3, row=Math.floor(i/3);
+    const x=18+col*243, y=96+row*26;
+    ctx.fillStyle='#7890b0'; ctx.fillText(k+':',x,y);
+    ctx.fillStyle='#fff'; ctx.font='bold 11px Segoe UI, Arial';
+    ctx.fillText(v,x+70,y); ctx.font='11px Segoe UI, Arial';
+  });
+
+  // ─ 4 big summary boxes ─
+  const boxes = [
+    ['Total Tonnes', s.totalT.toFixed(1)+' t',     '#e94560'],
+    ['Total BCM',    s.totalBCM.toFixed(1)+' m³',  '#0084ff'],
+    ['Avg Dig Rate', s.avgRate.toFixed(0)+' t/hr', '#00c853'],
+    ['Productivity', s.prodPct.toFixed(0)+'%',     '#ff9800'],
+  ];
+  const BW = (W-50)/4;
+  boxes.forEach(([lbl,val,col],i) => {
+    const bx=12+i*(BW+5), by=158;
+    ctx.fillStyle='#16213e'; roundRect(ctx,bx,by,BW,64,7); ctx.fill();
+    ctx.strokeStyle=col; ctx.lineWidth=2; roundRect(ctx,bx,by,BW,64,7); ctx.stroke();
+    ctx.fillStyle=col; ctx.font='bold 19px Segoe UI, Arial';
+    ctx.textAlign='center'; ctx.fillText(val,bx+BW/2,by+28);
+    ctx.fillStyle='#a0b0c8'; ctx.font='9px Segoe UI, Arial';
+    ctx.fillText(lbl,bx+BW/2,by+48); ctx.textAlign='left';
+  });
+
+  // ─ 4 small stat boxes (idle / downtime / best / hours) ─
+  const smalls = [
+    ['Total Idle',     s.totalIdle+' min', '#ff9800'],
+    ['Total Downtime', s.totalDT+' min',   '#a0b0c8'],
+    ['Best Hour',      s.best?s.best.time:'—', '#00c853'],
+    ['Hours Logged',   s.count,            '#7890b0'],
+  ];
+  const SW = (W-50)/4;
+  smalls.forEach(([lbl,val,col],i) => {
+    const bx=12+i*(SW+5), by=234;
+    ctx.fillStyle='#0f2744'; roundRect(ctx,bx,by,SW,36,6); ctx.fill();
+    ctx.fillStyle=col; ctx.font='bold 13px Segoe UI, Arial';
+    ctx.textAlign='center'; ctx.fillText(String(val),bx+SW/2,by+16);
+    ctx.fillStyle='#7890b0'; ctx.font='9px Segoe UI, Arial';
+    ctx.fillText(lbl,bx+SW/2,by+29); ctx.textAlign='left';
+  });
+
+  // ─ Divider ─
+  ctx.strokeStyle='#2a3a5e'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(12,HDR_H-4); ctx.lineTo(W-12,HDR_H-4); ctx.stroke();
+
+  // ─ Table ─
+  ctx.fillStyle='#e94560'; ctx.font='bold 11px Segoe UI, Arial';
+  ctx.fillText('HOURLY LOG', 16, HDR_H+12);
+
+  const TY = HDR_H+16;
+  const cols = [
+    {x:12, w:54, label:'Hour',      key:'time',      a:'left'},
+    {x:70, w:68, label:'Status',    key:'status',    a:'left'},
+    {x:142,w:76, label:'Tonnes(t)', key:'tonnes',    a:'right'},
+    {x:222,w:72, label:'BCM(m³)',   key:'bcm',       a:'right'},
+    {x:298,w:76, label:'Rate t/hr', key:'rate',      a:'right'},
+    {x:378,w:64, label:'Prod.Min',  key:'prodMins',  a:'right'},
+    {x:446,w:60, label:'Idle m',    key:'idle',      a:'right'},
+    {x:510,w:76, label:'Dwntime m', key:'dtime',     a:'right'},
+    {x:590,w:68, label:'Lost m',    key:'totalLost', a:'right'},
+  ];
+
+  ctx.fillStyle='#0f3460'; ctx.fillRect(12,TY,W-24,34);
+  ctx.fillStyle='#a0b0c8'; ctx.font='bold 9px Segoe UI, Arial';
+  cols.forEach(c => {
+    ctx.textAlign=c.a;
+    ctx.fillText(c.label, c.a==='right'?c.x+c.w-3:c.x+3, TY+21);
+  });
+  ctx.textAlign='left';
+
+  hours.forEach((h,i) => {
+    const ry = TY+34+i*ROW_H;
+    ctx.fillStyle = i%2===0?'#16213e':'#0f2744';
+    ctx.fillRect(12,ry,W-24,ROW_H);
+    ctx.font='10px Segoe UI, Arial';
+    cols.forEach(c => {
+      let val;
+      if      (c.key==='tonnes')   val=h.tonnes.toFixed(1);
+      else if (c.key==='bcm')      val=h.bcm.toFixed(1);
+      else if (c.key==='rate')     val=h.rate.toFixed(0);
+      else                         val=h[c.key]??'—';
+      ctx.fillStyle = c.key==='rate'                         ? '#00c853'
+                    :(c.key==='idle'&&h.idle>0)              ? '#ff9800'
+                    :(c.key==='dtime'&&h.dtime>0)            ? '#e94560'
+                    :(c.key==='totalLost'&&h.totalLost>0)    ? '#e94560'
+                    : '#e0e0e0';
+      ctx.textAlign=c.a;
+      ctx.fillText(String(val), c.a==='right'?c.x+c.w-3:c.x+3, ry+19);
+    });
+    ctx.textAlign='left';
+  });
+
+  const tEnd = TY+34+hours.length*ROW_H;
+  ctx.strokeStyle='#2a3a5e'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(12,tEnd); ctx.lineTo(W-12,tEnd); ctx.stroke();
+
+  // ─ Footer ─
+  if (comments) {
+    ctx.fillStyle='#7890b0'; ctx.font='italic 10px Segoe UI, Arial';
+    ctx.fillText('Comments: '+comments, 16, tEnd+18);
+  }
+  const now = new Date();
+  ctx.fillStyle='#4a6080'; ctx.font='9px Segoe UI, Arial';
+  ctx.textAlign='right';
+  ctx.fillText('Generated: '+now.toLocaleString(), W-14, H-10);
+  ctx.fillStyle='#e94560'; ctx.font='bold 9px Segoe UI, Arial';
+  ctx.textAlign='left';
+  ctx.fillText('GTC Blasting — EX-003 Performance Tracker', 14, H-10);
+}
+
+function roundRect(ctx,x,y,w,h,r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+}
+function formatDate(d) {
+  if(!d) return '—';
+  const [y,m,day]=d.split('-'); return `${day}/${m}/${y}`;
+}
+
+function openPreview() {
+  if(!hours.length){showToast('Add at least one hour first');return;}
+  drawReport();
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+function downloadReport() {
+  const cv=document.getElementById('report-canvas');
+  const link=document.createElement('a');
+  link.download=`EX-003_Report_${document.getElementById('s-date').value||'report'}.png`;
+  link.href=cv.toDataURL('image/png'); link.click();
+  showToast('Saved! Share to WhatsApp ✓');
+}
+function saveReport() {
+  if(!hours.length){showToast('Add at least one hour first');return;}
+  drawReport(); downloadReport();
+}
+
+document.getElementById('s-date').value = new Date().toISOString().split('T')[0];
+</script>
+</body>
+</html>
